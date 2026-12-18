@@ -30,7 +30,8 @@ h1 { font-size: 22px; font-weight: 700; }
 .sub { color: var(--text-secondary); font-size: 13px; margin-top: 6px; line-height: 1.6; }
 .btn { background: var(--chip-bg); color: var(--text-primary); border: 1px solid var(--border); border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: 13px; white-space: nowrap; }
 .btn:hover { border-color: var(--muted); }
-.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+.tiles { display: flex; gap: 12px; margin-bottom: 20px; }
+.tiles .tile { min-width: 240px; }
 .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
 .tile .v { font-size: 28px; font-weight: 700; line-height: 1.15; }
 .tile .l { color: var(--text-secondary); font-size: 12.5px; margin-top: 6px; line-height: 1.5; }
@@ -106,9 +107,6 @@ tbody tr.clickable:hover { background: var(--chip-bg); }
 
   <div class="tiles">
     <div class="tile"><div class="v num"><span id="totalCnt">—</span> <span style="font-size:14px;font-weight:500;color:var(--muted)">家</span></div><div class="l" id="catCntLbl">覆盖三大转型主体类型</div></div>
-    <div class="tile"><div class="v num" id="topScore">—</div><div class="l" id="topScoreLbl">综合得分最高主体</div></div>
-    <div class="tile"><div class="v good">可考虑正面</div><div class="l">合肥产投（74.5分）：长鑫科技上市兑现<br>经营现金流转正，利息覆盖 1.44 倍</div></div>
-    <div class="tile"><div class="v crit" id="riskCnt">—</div><div class="l" id="riskLbl">—</div></div>
   </div>
 
   <div class="grid2">
@@ -214,11 +212,6 @@ const sorted = [...APP_DATA.companies].sort((a,b)=>b.total_score-a.total_score);
 const cntBy = k => APP_DATA.companies.filter(x=>x.category===k).length;
 $('totalCnt').textContent = APP_DATA.companies.length;
 $('catCntLbl').innerHTML = `覆盖三大转型主体类型<br>公益功能 ${cntBy('公益功能类')} ｜ 资源运营 ${cntBy('资源运营类')} ｜ 市场经营 ${cntBy('市场经营类')}`;
-const riskList = APP_DATA.companies.filter(x=>x.outlook==='负面' || x.outlook==='负面关注');
-$('riskCnt').textContent = `风险关注 ${riskList.length} 家`;
-$('riskLbl').innerHTML = riskList.map(x=>`${x.name}（${x.outlook}）`).join('、') + '<br>区域债务率上行叠加主体现金流承压';
-$('topScore').textContent = sorted[0].total_score.toFixed(1);
-$('topScoreLbl').innerHTML = `综合得分最高：<b>${sorted[0].name}</b>（${sorted[0].category}）<br>区域 ${sorted[0].regional_score.toFixed(1)} + 主体 ${sorted[0].entity_score.toFixed(1)}`;
 
 // 权重图
 function renderWeight(){
