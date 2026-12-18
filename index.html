@@ -51,6 +51,7 @@ tbody tr.clickable:hover { background: var(--chip-bg); }
 .num { font-variant-numeric: tabular-nums; }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; white-space: nowrap; }
 .chip.lite { color: #0b0b0b; }
+.chip.sub { color: var(--text-primary); background: var(--chip-bg); border: 1px solid var(--border); font-weight: 550; }
 .foot { color: var(--muted); font-size: 12px; margin-top: 14px; line-height: 1.8; }
 .tooltip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; box-shadow: 0 6px 24px rgba(0,0,0,0.18); display: none; z-index: 150; max-width: 300px; line-height: 1.6; }
 .tooltip .t { font-weight: 700; margin-bottom: 4px; }
@@ -193,7 +194,9 @@ function showTip(html, x, y){ tip.innerHTML = html; tip.style.display='block'; c
 function hideTip(){ tip.style.display='none'; }
 function clsChip(c){ return `<span class="chip" style="background:${CLASS_COLOR[c]}">${c}</span>`; }
 function outChip(o){ const lite = (o==='关注'||o==='综合判断'); return `<span class="chip${lite?' lite':''}" style="background:${OUTLOOK_COLOR[o]}">${o}</span>`; }
-function baseChip(b){ const col = b==='改善'?'var(--good)':(b==='稳定'?'var(--s1)':'var(--critical)'); return `<span class="chip${b==='稳定'?'':''}" style="background:${col}">${b}</span>`; }
+function subChip(txt, col){ return `<span class="chip sub"><span class="dot" style="width:7px;height:7px;background:${col}"></span>${txt}</span>`; }
+function baseChip(b){ const col = b==='改善'?'var(--good)':(b==='稳定'?'var(--s1)':'var(--critical)'); return subChip(b, col); }
+function transChip(t){ const col = t==='正面改善'?'var(--good)':(t==='贡献有限'?'var(--s1)':'var(--critical)'); return subChip(t, col); }
 
 // 主题
 if (localStorage.getItem('ct_v2_theme') === 'dark') { document.documentElement.setAttribute('data-theme','dark'); $('themeBtn').textContent='☀️ 浅色'; }
@@ -311,7 +314,7 @@ function renderTable(){
       <td class="num">${c.entity_score.toFixed(1)}<span style="color:var(--muted);font-size:11.5px"> / ${w['主体合计']}</span></td>
       <td class="num"><b style="font-size:14px">${c.total_score.toFixed(1)}</b></td>
       <td>${baseChip(c.base_credit)}</td>
-      <td>${c.trans_contrib}</td>
+      <td>${transChip(c.trans_contrib)}</td>
       <td>${outChip(c.outlook)}</td>
     </tr>`;
   }).join('');
@@ -396,7 +399,7 @@ function renderCard(){
       <div class="eval-sum">→ 小结：${c.base_eval.summary}</div>
     </div>
     <div class="eval-block">
-      <div class="eval-head">② 转型贡献展望 ${c.trans_eval.verdict==='正面改善'?'<span class="chip" style="background:var(--good)">正面改善</span>':(c.trans_eval.verdict==='贡献有限'?'<span class="chip" style="background:var(--s1)">贡献有限</span>':'<span class="chip" style="background:var(--critical)">加剧压力</span>')}</div>
+      <div class="eval-head">② 转型贡献展望 ${transChip(c.trans_eval.verdict)}</div>
       ${c.trans_eval.items.map(([k,v])=>`<p class="eval-item"><b>${k}：</b>${v}</p>`).join('')}
       <div class="eval-sum">→ 小结：${c.trans_eval.summary}</div>
     </div>
