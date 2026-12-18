@@ -98,16 +98,13 @@ tbody tr.clickable:hover { background: var(--chip-bg); }
     <div>
       <h1>城投转型评估模型 · 分类评估 + 动态展望</h1>
       <div class="sub">评估框架：有效资产三分类 → “区域+主体”差异化加权 → 动态展望九宫格 ｜ 数据基准：2025年报（部分经营数据更新至2026Q1/Q3） ｜ 评分为模型测算值（满分100分）</div>
+      <div id="sampleBadges" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:12.5px;color:var(--text-secondary)"></div>
     </div>
     <div style="display:flex;gap:8px">
       <button class="btn" id="rulesBtn">📖 评估手册</button>
       <button class="btn" id="themeBtn">🌙 深色</button>
     </div>
   </header>
-
-  <div class="tiles">
-    <div class="tile"><div class="v num"><span id="totalCnt">—</span> <span style="font-size:14px;font-weight:500;color:var(--muted)">家</span></div><div class="l" id="catCntLbl">覆盖三大转型主体类型</div></div>
-  </div>
 
   <div class="grid2">
     <div class="card">
@@ -210,8 +207,8 @@ $('themeBtn').onclick = () => {
 // 顶部指标
 const sorted = [...APP_DATA.companies].sort((a,b)=>b.total_score-a.total_score);
 const cntBy = k => APP_DATA.companies.filter(x=>x.category===k).length;
-$('totalCnt').textContent = APP_DATA.companies.length;
-$('catCntLbl').innerHTML = `覆盖三大转型主体类型<br>公益功能 ${cntBy('公益功能类')} ｜ 资源运营 ${cntBy('资源运营类')} ｜ 市场经营 ${cntBy('市场经营类')}`;
+$('sampleBadges').innerHTML = `<span style="font-weight:600;color:var(--text-primary)">样本 ${APP_DATA.companies.length} 家</span>` +
+  Object.entries(CLASS_COLOR).map(([k,v])=>`<span style="display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;background:var(--chip-bg)"><span class="dot" style="background:${v}"></span>${k.replace('类','')} ${cntBy(k)}</span>`).join('');
 
 // 权重图
 function renderWeight(){
