@@ -30,6 +30,8 @@ h1 { font-size: 22px; font-weight: 700; }
 .sub { color: var(--text-secondary); font-size: 13px; margin-top: 6px; line-height: 1.6; }
 .btn { background: var(--chip-bg); color: var(--text-primary); border: 1px solid var(--border); border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: 13px; white-space: nowrap; }
 .btn:hover { border-color: var(--muted); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.inp { width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); font-size: 13.5px; box-sizing: border-box; }
 .tiles { display: flex; gap: 12px; margin-bottom: 20px; }
 .tiles .tile { min-width: 240px; }
 .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
@@ -102,6 +104,7 @@ tbody tr.clickable:hover { background: var(--chip-bg); }
       <div id="sampleBadges" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:12.5px;color:var(--text-secondary)"></div>
     </div>
     <div style="display:flex;gap:8px">
+      <button class="btn" id="aiEvalBtn">✨ 在线评估</button>
       <button class="btn" id="rulesBtn">📖 评估手册</button>
       <button class="btn" id="themeBtn">🌙 深色</button>
     </div>
@@ -168,6 +171,30 @@ tbody tr.clickable:hover { background: var(--chip-bg); }
       <span style="color:var(--muted);font-size:12.5px">分类评估 + 差异化加权 + 动态展望</span>
     </div>
     <div class="ov-body" id="rulesBody"></div>
+  </div>
+</div>
+
+<!-- 在线评估 -->
+<div class="overlay" id="aiOverlay">
+  <div class="ov-panel" style="max-width:860px;margin:4vh auto;inset:4vh auto;">
+    <div class="ov-head">
+      <button class="btn" id="aiClose">&larr; 返回总览</button>
+      <span style="color:var(--muted);font-size:12.5px">连接本地评估服务 · 草稿确认后再入库</span>
+    </div>
+    <div class="ov-body" style="max-width:760px">
+      <h2 style="font-size:19px;margin-bottom:8px">✨ 在线评估新主体</h2>
+      <p style="font-size:13px;color:var(--text-secondary);line-height:1.7">输入主体名称，由本地服务拉取最新财务与区域数据并按模型评分（约需 2–5 分钟）。生成草稿后需你确认才会写入正式库并上线。</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0">
+        <div><label style="font-size:12px;color:var(--muted)">本地服务 / 隧道地址</label><input class="inp" id="aiServer" placeholder="http://127.0.0.1:8765"></div>
+        <div><label style="font-size:12px;color:var(--muted)">访问密码</label><input class="inp" id="aiToken" type="password" placeholder="启动服务时显示的密码"></div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <input class="inp" id="aiName" placeholder="输入公司全称或简称，如：武汉地铁集团有限公司" style="flex:1">
+        <button class="btn" id="aiSubmit" style="background:var(--s1);color:#fff;border-color:transparent;padding:0 20px">开始评估</button>
+      </div>
+      <div id="aiStatus" style="margin-top:14px;font-size:13px;color:var(--text-secondary);line-height:1.7"></div>
+      <div id="aiDraft"></div>
+    </div>
   </div>
 </div>
 
@@ -455,6 +482,103 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ $('cardOverlay')
 [$('cardOverlay'), $('rulesOverlay')].forEach(ov=>ov.addEventListener('click', e=>{ if(e.target===ov){ ov.classList.remove('open'); document.body.style.overflow=''; }}));
 
 renderCharts(); renderMatrix(); renderTable(); renderRules();
+
+// 在线评估
+let aiTaskId = null, aiLastTaskId = null, aiDraftData = null, aiPollTimer = null;
+const aiBase = () => ($('aiServer').value || 'http://127.0.0.1:8765').replace(/\/$/, '');
+$('aiServer').value = localStorage.getItem('ct_ai_server') || 'https://chains-belly-hardwood-defeat.trycloudflare.com';
+$('aiToken').value = localStorage.getItem('ct_ai_token') || '';
+$('aiEvalBtn').onclick = ()=>{ $('aiOverlay').classList.add('open'); document.body.style.overflow='hidden'; };
+$('aiClose').onclick = ()=>{ $('aiOverlay').classList.remove('open'); document.body.style.overflow=''; };
+$('aiOverlay').addEventListener('click', e=>{ if(e.target===$('aiOverlay')){ $('aiOverlay').classList.remove('open'); document.body.style.overflow=''; }});
+
+async function aiReq(path, opts={}){
+  const res = await fetch(aiBase()+path, {
+    ...opts,
+    headers: {'Content-Type':'application/json', 'X-Auth-Token': $('aiToken').value.trim(), ...(opts.headers||{})}
+  });
+  const data = await res.json().catch(()=>({error:'服务响应异常'}));
+  if(!res.ok) throw new Error(data.error || ('HTTP '+res.status));
+  return data;
+}
+
+$('aiSubmit').onclick = async ()=>{
+  const name = $('aiName').value.trim();
+  if(!name) return;
+  localStorage.setItem('ct_ai_server', $('aiServer').value.trim());
+  localStorage.setItem('ct_ai_token', $('aiToken').value.trim());
+  $('aiDraft').innerHTML = ''; aiDraftData = null;
+  $('aiSubmit').disabled = true;
+  $('aiStatus').innerHTML = '正在连接本地服务…';
+  try{
+    const r = await aiReq('/api/evaluate', {method:'POST', body: JSON.stringify({name})});
+    if(r.existing){
+      $('aiStatus').innerHTML = `该主体已在正式库中，正在打开卡片…`;
+      $('aiSubmit').disabled = false;
+      setTimeout(()=>{ $('aiOverlay').classList.remove('open'); document.body.style.overflow=''; openCard(r.company.id); }, 500);
+      return;
+    }
+    aiTaskId = r.task_id; aiLastTaskId = r.task_id;
+    $('aiStatus').innerHTML = `已提交评估（任务 ${aiTaskId}），本地 Claude Code 正在拉取数据，请稍候…`;
+    clearInterval(aiPollTimer);
+    aiPollTimer = setInterval(pollAiTask, 4000);
+    pollAiTask();
+  }catch(e){
+    $('aiStatus').innerHTML = `<span style="color:var(--critical)">连接失败：${e.message}</span><br>请确认本地 start_server.bat 已启动；若通过公网访问，请确认隧道地址正确。`;
+    $('aiSubmit').disabled = false;
+  }
+};
+
+async function pollAiTask(){
+  if(!aiTaskId) return;
+  try{
+    const t = await aiReq('/api/task?id='+aiTaskId);
+    $('aiStatus').innerHTML = `<b>状态：</b>${t.progress}`;
+    if(t.status === 'done'){
+      clearInterval(aiPollTimer); aiDraftData = t.draft; aiTaskId = null;
+      renderAiDraft(t.draft);
+      $('aiSubmit').disabled = false;
+    }else if(t.status === 'error'){
+      clearInterval(aiPollTimer); aiTaskId = null;
+      $('aiStatus').innerHTML = `<span style="color:var(--critical)">评估失败：${t.progress}</span>`;
+      $('aiSubmit').disabled = false;
+    }
+  }catch(e){ /* 网络波动时继续轮询 */ }
+}
+
+function renderAiDraft(c){
+  const w = APP_DATA.weights[c.category];
+  const reg = c.scores.filter(s=>s.side==='区域').reduce((a,s)=>a+s.raw*s.weight/100,0);
+  const ent = c.scores.filter(s=>s.side==='主体').reduce((a,s)=>a+s.raw*s.weight/100,0);
+  $('aiDraft').innerHTML = `
+    <div class="eval-block" style="border-top:3px solid var(--s1)">
+      <div style="color:var(--muted);font-size:12px">${c.full_name} ｜ ${c.region}</div>
+      <h3 style="margin-top:4px;border-top:none;padding-top:0">${c.name} · 评估草稿</h3>
+      <div class="ov-meta">${clsChip(c.category)} <span class="chip" style="background:var(--chip-bg);color:var(--text-primary)">加权总分 ${(reg+ent).toFixed(2)} / 100</span> ${baseChip(c.base_eval.verdict)} ${transChip(c.trans_eval.verdict)} ${outChip(c.outlook)}</div>
+      <p style="font-size:13px;font-weight:600">${c.one_liner}</p>
+      <table style="margin-top:8px"><thead><tr><th>层面</th><th>指标</th><th>原始分</th><th>权重</th><th>打分依据</th></tr></thead>
+      <tbody>${c.scores.map(s=>`<tr><td>${s.side}</td><td><b>${s.dim}</b></td><td class="num">${s.raw}</td><td class="num">${s.weight}%</td><td>${s.reason}</td></tr>`).join('')}</tbody></table>
+      <div class="note-box" style="margin-top:10px"><b>① 基础信用展望（${c.base_eval.verdict}）：</b>${c.base_eval.summary}<br><b>② 转型贡献展望（${c.trans_eval.verdict}）：</b>${c.trans_eval.summary}<br><b>③ 展望说明：</b>${c.outlook_detail}</div>
+      <div style="margin-top:12px;display:flex;gap:10px;align-items:center">
+        <button class="btn" id="aiPublish" style="background:var(--good);color:#fff;border-color:transparent">✅ 确认无误，入库并上线</button>
+        <span style="font-size:12px;color:var(--muted)">入库后可在总览中随时删除或调整</span>
+      </div>
+      <div id="aiPubMsg" style="margin-top:8px;font-size:13px"></div>
+    </div>`;
+  $('aiPublish').onclick = async ()=>{
+    $('aiPublish').disabled = true;
+    $('aiPubMsg').textContent = '正在写入数据库并推送线上（约 1 分钟）…';
+    try{
+      const r = await aiReq('/api/publish', {method:'POST', body: JSON.stringify({task_id: aiLastTaskId})});
+      $('aiPubMsg').innerHTML = `<span style="color:var(--good);font-weight:600">✅ ${r.name}（${r.total_score?.toFixed(1) ?? ''} 分）已入库并上线，正在刷新页面…</span>`;
+      setTimeout(()=>location.reload(), 1500);
+    }catch(e){
+      $('aiPubMsg').innerHTML = `<span style="color:var(--critical)">发布失败：${e.message}</span>`;
+      $('aiPublish').disabled = false;
+    }
+  };
+}
+
 const initCard = new URLSearchParams(location.search).get('card');
 if (initCard && APP_DATA.companies.some(x=>x.id===initCard)) openCard(initCard);
 </script>
