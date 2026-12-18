@@ -486,7 +486,8 @@ renderCharts(); renderMatrix(); renderTable(); renderRules();
 // 在线评估
 let aiTaskId = null, aiLastTaskId = null, aiDraftData = null, aiPollTimer = null;
 const aiBase = () => ($('aiServer').value || 'http://127.0.0.1:8765').replace(/\/$/, '');
-$('aiServer').value = localStorage.getItem('ct_ai_server') || 'https://granny-backshift-discolor.ngrok-free.dev';
+const savedServer = localStorage.getItem('ct_ai_server');
+$('aiServer').value = (!savedServer || savedServer.includes('trycloudflare.com')) ? 'https://granny-backshift-discolor.ngrok-free.dev' : savedServer;
 $('aiToken').value = localStorage.getItem('ct_ai_token') || '';
 $('aiEvalBtn').onclick = ()=>{ $('aiOverlay').classList.add('open'); document.body.style.overflow='hidden'; };
 $('aiClose').onclick = ()=>{ $('aiOverlay').classList.remove('open'); document.body.style.overflow=''; };
