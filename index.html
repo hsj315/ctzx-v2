@@ -486,7 +486,7 @@ renderCharts(); renderMatrix(); renderTable(); renderRules();
 // 在线评估
 let aiTaskId = null, aiLastTaskId = null, aiDraftData = null, aiPollTimer = null;
 const aiBase = () => ($('aiServer').value || 'http://127.0.0.1:8765').replace(/\/$/, '');
-$('aiServer').value = localStorage.getItem('ct_ai_server') || 'https://chains-belly-hardwood-defeat.trycloudflare.com';
+$('aiServer').value = localStorage.getItem('ct_ai_server') || 'https://granny-backshift-discolor.ngrok-free.dev';
 $('aiToken').value = localStorage.getItem('ct_ai_token') || '';
 $('aiEvalBtn').onclick = ()=>{ $('aiOverlay').classList.add('open'); document.body.style.overflow='hidden'; };
 $('aiClose').onclick = ()=>{ $('aiOverlay').classList.remove('open'); document.body.style.overflow=''; };
@@ -495,7 +495,7 @@ $('aiOverlay').addEventListener('click', e=>{ if(e.target===$('aiOverlay')){ $('
 async function aiReq(path, opts={}){
   const res = await fetch(aiBase()+path, {
     ...opts,
-    headers: {'Content-Type':'application/json', 'X-Auth-Token': $('aiToken').value.trim(), ...(opts.headers||{})}
+    headers: {'Content-Type':'application/json', 'X-Auth-Token': $('aiToken').value.trim(), 'ngrok-skip-browser-warning': 'true', ...(opts.headers||{})}
   });
   const data = await res.json().catch(()=>({error:'服务响应异常'}));
   if(!res.ok) throw new Error(data.error || ('HTTP '+res.status));
